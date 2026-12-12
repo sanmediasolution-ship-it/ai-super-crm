@@ -12,9 +12,15 @@ export async function runMigrations(log = true) {
   const client = new pg.Client({ connectionString: url, ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined });
   await client.connect();
   try {
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+    // Read-only fast path: when everything is already applied, run no DDL at all (the runtime role has no CREATE privilege in production).
+    const exists = (await client.query(`SELECT to_regclass('public.schema_migrations') AS t`)).rows[0].t;
+    if (exists) {
+      const applied = new Set((await client.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
+      if (files.every((f) => applied.has(f))) return;
+    }
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
     const done = new Set((await client.query('SELECT name FROM schema_migrations')).rows.map((r) => r.name));
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
     for (const f of files) {
       if (done.has(f)) continue;
       await client.query('BEGIN');

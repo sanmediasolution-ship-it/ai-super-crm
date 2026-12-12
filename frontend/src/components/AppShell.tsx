@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, Search, X } from 'lucide-react';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, Home, LayoutGrid, Menu, Search, Sparkles, X } from 'lucide-react';
 import { Sidebar, ICONS, pathFor } from './Sidebar';
 import { Backdrop, Logo } from './Backdrop';
 import { PageLoader, cx } from './ui';
@@ -31,6 +31,60 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
+function MobileChrome({ onSearch, onMore }: { onSearch: () => void; onMore: () => void }) {
+  const { me } = useAuth(); const nav = useNavigate();
+  if (!me) return null;
+  const has = (k: string) => me.modules.some((m) => m.key === k);
+  const pick = (...ks: string[]) => ks.find(has);
+  const second = pick('customers', 'leads'); const fourth = pick('appointments', 'calendar', 'payments');
+  const centre = pick('ai_assistant', 'leads', 'customers');
+  const chips = me.modules.filter((m) => m.built && m.group !== 'ACCOUNT' && m.key !== 'dashboard').slice(0, 9);
+  return (
+    <>
+      <header className="mb-3 lg:hidden">
+        <div className="flex items-center gap-2.5">
+          <Logo size={38} /><span className="text-xl font-extrabold tracking-tight text-accent-text">ai super crm</span>
+          <button onClick={() => nav('/app/settings')} aria-label="Account and settings"
+            className="relative ml-auto flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#ffb3c6] to-[#ff7a9c] text-base font-bold text-white shadow-lg">
+            {me.user.fullName.charAt(0).toUpperCase()}<span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-accent" />
+          </button>
+        </div>
+        <button onClick={onSearch} aria-label="Search modules" className="glass mt-3 flex w-full items-center gap-3 rounded-full py-2.5 pl-5 pr-2.5 text-left">
+          <Search className="h-5 w-5 shrink-0" />
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold leading-tight">Where to?</span><span className="block truncate text-xs muted">Jump to any module · customers, leads, calendar</span></span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink shadow-[0_8px_18px_-6px_rgb(var(--accent)/.8)]"><ArrowRight className="h-5 w-5" /></span>
+        </button>
+        <nav aria-label="Modules" className="no-scrollbar -mx-3 mt-3 flex gap-2.5 overflow-x-auto px-3 pb-1">
+          {chips.map((m) => { const Icon = ICONS[m.key] ?? LayoutGrid; return (
+            <NavLink key={m.key} to={pathFor(m.key)} className={({ isActive }) => cx('glass relative flex h-[68px] w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-[22px] text-[11px] font-medium', isActive && '!bg-white/90 text-accent-text')}>
+              {({ isActive }) => (<><Icon className="h-[22px] w-[22px]" strokeWidth={1.7} /><span className="max-w-[68px] truncate">{m.label}</span>
+                {isActive && <span className="absolute bottom-1 h-[3px] w-6 rounded-full bg-accent" />}</>)}
+            </NavLink>); })}
+        </nav>
+      </header>
+
+      <nav aria-label="Primary" className="glass fixed inset-x-3 bottom-3 z-30 flex h-[68px] items-center justify-between rounded-full px-3 lg:hidden"
+        style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
+        <Tab to="/app" end icon={Home} label="Home" />
+        {second ? <Tab to={pathFor(second)} icon={ICONS[second]} label={me.modules.find((m) => m.key === second)!.label} /> : <span className="w-14" />}
+        {centre ? <Link to={pathFor(centre)} aria-label={centre === 'ai_assistant' ? 'AI Assistant' : 'Quick action'}
+          className="-mt-8 flex h-[74px] w-[74px] items-center justify-center rounded-full border-4 border-white/80 bg-gradient-to-br from-[#ff5a7e] to-[#ff2f63] text-white shadow-[0_16px_30px_-8px_rgba(255,47,99,.75)]">
+          {centre === 'ai_assistant' ? <Sparkles className="h-8 w-8" strokeWidth={1.8} /> : <LayoutGrid className="h-8 w-8" />}</Link> : <span className="w-14" />}
+        {fourth ? <Tab to={pathFor(fourth)} icon={ICONS[fourth]} label={me.modules.find((m) => m.key === fourth)!.label} /> : <span className="w-14" />}
+        <button onClick={onMore} className="flex w-14 flex-col items-center gap-0.5 text-[11px] font-medium muted" aria-label="All modules"><Menu className="h-[22px] w-[22px]" strokeWidth={1.8} />More</button>
+      </nav>
+    </>
+  );
+}
+
+function Tab({ to, end, icon: Icon, label }: { to: string; end?: boolean; icon: typeof Home; label: string }) {
+  return (
+    <NavLink to={to} end={end} className={({ isActive }) => cx('flex w-14 flex-col items-center gap-0.5 text-[11px] font-medium', isActive ? 'text-accent-text' : 'muted')}>
+      <Icon className="h-[22px] w-[22px]" strokeWidth={1.8} /><span className="max-w-[56px] truncate">{label}</span>
+    </NavLink>
+  );
+}
+
 export function AppShell() {
   const { me, loading } = useAuth(); const loc = useLocation();
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('asc_sidebar') === '1'; } catch { return false; } });
@@ -53,21 +107,17 @@ export function AppShell() {
   return (
     <div className="min-h-screen">
       <Backdrop />
-      <div className="mx-auto flex h-screen max-w-[1700px] gap-4 p-3 sm:p-4">
+      <div className="mx-auto flex h-[100dvh] max-w-[1700px] gap-4 p-3 sm:p-4">
         <div className="hidden h-full shrink-0 lg:block"><Sidebar collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} openSearch={() => setSearch(true)} /></div>
 
         {drawer && (
-          <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
+          <div className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm max-lg:bg-[#4a2040]/30 lg:hidden" onMouseDown={(e) => e.target === e.currentTarget && setDrawer(false)}>
             <div className="h-full w-[320px] max-w-[88vw] p-3"><Sidebar collapsed={false} onToggle={() => setDrawer(false)} onNavigate={() => setDrawer(false)} openSearch={() => { setDrawer(false); setSearch(true); }} /></div>
           </div>
         )}
 
-        <main className="min-w-0 flex-1 overflow-y-auto px-1 pt-1" id="main">
-          <header className="mb-4 flex items-center gap-3 lg:hidden">
-            <button className="glass flex h-11 w-11 items-center justify-center rounded-full" aria-label="Open menu" onClick={() => setDrawer(true)}><Menu className="h-5 w-5" /></button>
-            <Logo size={36} /><span className="font-bold tracking-tight">AI SUPER CRM</span>
-            <button className="glass ml-auto flex h-11 w-11 items-center justify-center rounded-full" aria-label="Search modules" onClick={() => setSearch(true)}><Search className="h-5 w-5" /></button>
-          </header>
+        <main className="min-w-0 flex-1 overflow-y-auto px-1 pb-28 pt-1 lg:pb-0" id="main">
+          <MobileChrome onSearch={() => setSearch(true)} onMore={() => setDrawer(true)} />
           {banner && <div role="status" className={cx('mb-4 flex flex-wrap items-center gap-3 rounded-3xl border px-5 py-3 text-sm', banner.tone)}>
             <span>{banner.text}</span><Link to="/app/subscription" className="ml-auto font-semibold underline">Manage subscription</Link></div>}
           <Outlet />

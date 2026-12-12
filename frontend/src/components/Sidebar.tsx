@@ -74,7 +74,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, openSearch }: { colla
 
       <div className={cx('relative mt-2 border-t hairline pt-3', collapsed && 'flex flex-col items-center gap-3')}>
         <button onClick={toggle} role="switch" aria-checked={theme === 'dark'} aria-label="Night mode" title="Night mode"
-          className={cx('flex items-center', collapsed ? 'h-11 w-11 justify-center rounded-full hover:bg-white/10' : 'w-full gap-3 rounded-full px-4 py-2 hover:bg-white/5')}>
+          className={cx('flex items-center max-lg:hidden', collapsed ? 'h-11 w-11 justify-center rounded-full hover:bg-white/10' : 'w-full gap-3 rounded-full px-4 py-2 hover:bg-white/5')}>
           {theme === 'dark' ? <Moon className="h-[19px] w-[19px]" strokeWidth={1.8} /> : <Sun className="h-[19px] w-[19px]" strokeWidth={1.8} />}
           {!collapsed && <>
             <span className="text-[15px]">Night mode</span>

@@ -12,7 +12,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(initial);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#1b1917' : '#e9e6df');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', window.matchMedia?.('(max-width: 1023px)').matches ? '#d9c4ee' : theme === 'dark' ? '#1b1917' : '#e9e6df');
     try { localStorage.setItem('asc_theme', theme); } catch { /* ignore */ }
   }, [theme]);
   return <Ctx.Provider value={{ theme, toggle: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) }}>{children}</Ctx.Provider>;

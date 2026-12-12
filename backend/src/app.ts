@@ -18,7 +18,10 @@ import { automationsRouter } from './routes/automations.js';
 import { subscriptionRouter } from './routes/subscription.js';
 import { webhookRouter } from './routes/webhooks.js';
 import { adminRouter } from './routes/admin/index.js';
+import crypto from 'node:crypto';
 import { sys } from './db.js';
+import { runMaintenance } from './jobs/sweep.js';
+import { runAllAutomations } from './services/automation.js';
 
 export function createApp() {
   const app = express();
@@ -37,6 +40,12 @@ export function createApp() {
 
   app.get('/api/health', async (_req, res) => {
     try { await sys.query('SELECT 1'); res.json({ status: 'ok' }); } catch { res.status(503).json({ status: 'db_down' }); }
+  });
+  // Scheduled work when there is no long-running process (Vercel Cron sends `Authorization: Bearer $CRON_SECRET`).
+  app.get('/api/cron/run', async (req, res) => {
+    const want = Buffer.from(`Bearer ${process.env.CRON_SECRET ?? ''}`); const got = Buffer.from(String(req.headers.authorization ?? ''));
+    if (!process.env.CRON_SECRET || want.length !== got.length || !crypto.timingSafeEqual(want, got)) return res.status(401).json({ error: { code: 'unauthorized', message: 'Unauthorized' } });
+    res.json({ maintenance: await runMaintenance(), automations: await runAllAutomations() });
   });
   app.use('/api/auth', authRouter);
   app.use('/api/subscription', subscriptionRouter);

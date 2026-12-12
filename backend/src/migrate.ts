@@ -9,7 +9,7 @@ const dir = [path.resolve(here, '../migrations'), path.resolve(here, '../../migr
 
 export async function runMigrations(log = true) {
   const url = config.MIGRATION_DATABASE_URL ?? config.SYSTEM_DATABASE_URL;
-  const client = new pg.Client({ connectionString: url });
+  const client = new pg.Client({ connectionString: url, ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined });
   await client.connect();
   try {
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);

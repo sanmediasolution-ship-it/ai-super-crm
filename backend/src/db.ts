@@ -5,10 +5,13 @@ import { config } from './config.js';
 pg.types.setTypeParser(20, (v) => Number(v));
 pg.types.setTypeParser(1700, (v) => Number(v));
 
+// Managed Postgres (Supabase pooler) needs TLS; its certificate chain is not in Node's store, so DB_SSL=true encrypts without chain verification.
+const ssl = process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined;
+const poolMax = Number(process.env.DB_POOL_MAX ?? 10);
 // Tenant pool: DB role is subject to Row Level Security.
-export const appPool = new pg.Pool({ connectionString: config.DATABASE_URL, max: 10 });
+export const appPool = new pg.Pool({ connectionString: config.DATABASE_URL, max: poolMax, ssl });
 // System pool: DB role has BYPASSRLS. Only for auth, super admin, webhooks and jobs.
-export const sysPool = new pg.Pool({ connectionString: config.SYSTEM_DATABASE_URL, max: 10 });
+export const sysPool = new pg.Pool({ connectionString: config.SYSTEM_DATABASE_URL, max: poolMax, ssl });
 
 export type Db = pg.PoolClient;
 

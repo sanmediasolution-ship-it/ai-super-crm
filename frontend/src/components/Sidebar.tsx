@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid, Sparkles, Target, Users, CalendarCheck, CalendarDays, Scissors, UserRoundCog, UsersRound, Building2, Wallet, FileText,
   Crown, Boxes, Workflow, BarChart3, Plug, Bell, Settings, CreditCard, Search, ChevronLeft, ChevronRight, ChevronsUpDown, Sun, Moon, LogOut, LifeBuoy, Trash2,
@@ -53,8 +53,10 @@ export function Sidebar({ collapsed, onToggle, onNavigate, openSearch }: { colla
       </button>
 
       <div className={cx('relative flex items-center', collapsed ? 'flex-col gap-3' : 'gap-3 px-1 pb-3 pt-1')}>
-        <Logo size={collapsed ? 46 : 56} />
-        {!collapsed && <div className="min-w-0"><div className="truncate text-xl font-bold tracking-tight">AI SUPER CRM</div><div className="truncate text-sm muted">{me.tenant.name}</div></div>}
+        <Link to="/app" aria-label="Home" className={cx('flex items-center', collapsed ? 'flex-col gap-3' : 'min-w-0 gap-3')}>
+          <Logo size={collapsed ? 46 : 56} />
+          {!collapsed && <div className="min-w-0"><div className="truncate text-xl font-bold tracking-tight">AI SUPER CRM</div><div className="truncate text-sm muted">{me.tenant.name}</div></div>}
+        </Link>
       </div>
 
       <button onClick={openSearch} aria-label="Search modules" title="Search (⌘K)"

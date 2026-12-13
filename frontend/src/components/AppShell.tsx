@@ -44,7 +44,7 @@ function MobileChrome({ onSearch, onMore }: { onSearch: () => void; onMore: () =
     <>
       <header className="mb-3 lg:hidden">
         <div className="flex items-center gap-2.5">
-          <Logo size={38} /><span className="text-xl font-extrabold tracking-tight text-accent-text">ai super crm</span>
+          <Link to="/app" aria-label="Home" className="flex items-center gap-2.5"><Logo size={38} /><span className="text-xl font-extrabold tracking-tight text-accent-text">ai super crm</span></Link>
           <button onClick={() => nav('/app/settings')} aria-label="Account and settings"
             className="relative ml-auto flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-[#ffb3c6] to-[#ff7a9c] text-base font-bold text-white shadow-lg">
             {me.user.fullName.charAt(0).toUpperCase()}<span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-accent" />

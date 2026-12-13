@@ -18,9 +18,5 @@ export function Backdrop() {
 }
 
 export function Logo({ size = 44 }: { size?: number }) {
-  return (
-    <span className="relative inline-flex shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink shadow-[0_0_30px_rgb(var(--accent)/.45)] max-lg:bg-gradient-to-br max-lg:from-[#ff5a7e] max-lg:to-[#ff2f63]" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 24 24" width={size * 0.5} height={size * 0.5} fill="currentColor" aria-hidden><path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6z" /></svg>
-    </span>
-  );
+  return <img src="/logo-mark.png" alt="AI SUPER CRM" width={size} height={size} className="shrink-0 rounded-[28%] shadow-[0_8px_24px_rgba(255,56,92,.35)]" style={{ width: size, height: size }} />;
 }

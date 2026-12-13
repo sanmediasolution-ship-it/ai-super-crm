@@ -1,7 +1,8 @@
 import { OfflineBar } from './OfflineBar';
+import { Orbit } from './Orbit';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, Home, LayoutGrid, Menu, Search, Sparkles, X } from 'lucide-react';
+import { ArrowRight, Home, LayoutGrid, Menu, Search, X } from 'lucide-react';
 import { Sidebar, ICONS, pathFor } from './Sidebar';
 import { Backdrop, Logo } from './Backdrop';
 import { PageLoader, cx } from './ui';
@@ -32,13 +33,12 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   );
 }
 
-function MobileChrome({ onSearch, onMore }: { onSearch: () => void; onMore: () => void }) {
+function MobileChrome({ onSearch, onMore, onOrbit }: { onSearch: () => void; onMore: () => void; onOrbit: () => void }) {
   const { me } = useAuth(); const nav = useNavigate();
   if (!me) return null;
   const has = (k: string) => me.modules.some((m) => m.key === k);
   const pick = (...ks: string[]) => ks.find(has);
   const second = pick('customers', 'leads'); const fourth = pick('appointments', 'calendar', 'payments');
-  const centre = pick('ai_assistant', 'leads', 'customers');
   const chips = me.modules.filter((m) => m.built && m.group !== 'ACCOUNT' && m.key !== 'dashboard').slice(0, 9);
   return (
     <>
@@ -68,9 +68,8 @@ function MobileChrome({ onSearch, onMore }: { onSearch: () => void; onMore: () =
         style={{ marginBottom: 'env(safe-area-inset-bottom)' }}>
         <Tab to="/app" end icon={Home} label="Home" />
         {second ? <Tab to={pathFor(second)} icon={ICONS[second]} label={me.modules.find((m) => m.key === second)!.label} /> : <span className="w-14" />}
-        {centre ? <Link to={pathFor(centre)} aria-label={centre === 'ai_assistant' ? 'AI Assistant' : 'Quick action'}
-          className="-mt-8 flex h-[74px] w-[74px] items-center justify-center rounded-full border-4 border-white/80 bg-gradient-to-br from-[#ff5a7e] to-[#ff2f63] text-white shadow-[0_16px_30px_-8px_rgba(255,47,99,.75)]">
-          {centre === 'ai_assistant' ? <Sparkles className="h-8 w-8" strokeWidth={1.8} /> : <LayoutGrid className="h-8 w-8" />}</Link> : <span className="w-14" />}
+        <button onClick={onOrbit} aria-label="Open Orbit navigation" className="-mt-8 flex h-[74px] w-[74px] items-center justify-center rounded-full border-4 border-white/80 bg-white shadow-[0_16px_30px_-8px_rgba(255,47,99,.75)] active:scale-95 transition-transform">
+          <img src="/logo-mark.png" alt="" className="h-[58px] w-[58px] rounded-[26%]" /></button>
         {fourth ? <Tab to={pathFor(fourth)} icon={ICONS[fourth]} label={me.modules.find((m) => m.key === fourth)!.label} /> : <span className="w-14" />}
         <button onClick={onMore} className="flex w-14 flex-col items-center gap-0.5 text-[11px] font-medium muted" aria-label="All modules"><Menu className="h-[22px] w-[22px]" strokeWidth={1.8} />More</button>
       </nav>
@@ -89,7 +88,7 @@ function Tab({ to, end, icon: Icon, label }: { to: string; end?: boolean; icon: 
 export function AppShell() {
   const { me, loading } = useAuth(); const loc = useLocation();
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('asc_sidebar') === '1'; } catch { return false; } });
-  const [drawer, setDrawer] = useState(false); const [search, setSearch] = useState(false);
+  const [drawer, setDrawer] = useState(false); const [search, setSearch] = useState(false); const [orbit, setOrbit] = useState(false);
   useEffect(() => { try { localStorage.setItem('asc_sidebar', collapsed ? '1' : '0'); } catch { /* ignore */ } }, [collapsed]);
   useEffect(() => { setDrawer(false); }, [loc.pathname]);
   useEffect(() => {
@@ -118,13 +117,17 @@ export function AppShell() {
         )}
 
         <main className="min-w-0 flex-1 overflow-y-auto px-1 pb-28 pt-1 lg:pb-0" id="main">
-          <MobileChrome onSearch={() => setSearch(true)} onMore={() => setDrawer(true)} />
+          <MobileChrome onSearch={() => setSearch(true)} onMore={() => setDrawer(true)} onOrbit={() => setOrbit(true)} />
           {banner && <div role="status" className={cx('mb-4 flex flex-wrap items-center gap-3 rounded-3xl border px-5 py-3 text-sm', banner.tone)}>
             <span>{banner.text}</span><Link to="/app/subscription" className="ml-auto font-semibold underline">Manage subscription</Link></div>}
-          <OfflineBar /><Outlet />
+          <OfflineBar /><div key={loc.pathname} className="page-3d"><Outlet /></div>
         </main>
       </div>
       <CommandPalette open={search} onClose={() => setSearch(false)} />
+      <button onClick={() => setOrbit(true)} aria-label="Open Orbit navigation" title="Orbit: spin through every module"
+        className="fixed bottom-6 right-6 z-30 hidden h-16 w-16 items-center justify-center rounded-full bg-white shadow-[0_16px_34px_-8px_rgba(255,47,99,.7)] transition-transform hover:scale-110 active:scale-95 lg:flex">
+        <img src="/logo-mark.png" alt="" className="h-12 w-12 rounded-[26%]" /></button>
+      <Orbit open={orbit} onClose={() => setOrbit(false)} />
       {drawer && <button className="fixed right-4 top-4 z-50 rounded-full bg-white p-2 text-black lg:hidden" aria-label="Close menu" onClick={() => setDrawer(false)}><X className="h-4 w-4" /></button>}
     </div>
   );

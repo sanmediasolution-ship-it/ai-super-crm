@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api, fieldError } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { Button, Card, Empty, ErrorNote, Modal, PageLoader, Pager, SelectField, StatusChip, TextArea, TextField, cx, errText, useAsync, useToast } from '../../components/ui';
+import { Pipeline3D } from './Pipeline3D';
 import { ConfirmButton, PageHead, SearchBox, Table, Td, fromLocalInput, toLocalInput, useCan, useDebounced } from './kit';
 
 const STATUSES = ['new', 'contacted', 'follow_up', 'appointment_booked', 'converted', 'lost'];
@@ -11,8 +12,8 @@ const SOURCES = ['manual', 'instagram', 'facebook', 'whatsapp', 'website', 'refe
 
 export default function Leads() {
   const can = useCan(); const toast = useToast();
-  const [status, setStatus] = useState(''); const [q, setQ] = useState(''); const dq = useDebounced(q); const [page, setPage] = useState(1);
-  const list = useAsync(() => api.get<any>(`/leads?page=${page}&limit=20${status ? `&status=${status}` : ''}${dq ? `&q=${encodeURIComponent(dq)}` : ''}`), [status, dq, page]);
+  const [board, setBoard] = useState(false); const [status, setStatus] = useState(''); const [q, setQ] = useState(''); const dq = useDebounced(q); const [page, setPage] = useState(1);
+  const list = useAsync(() => api.get<any>(`/leads?page=${page}&limit=${board ? 100 : 20}${status ? `&status=${status}` : ''}${dq ? `&q=${encodeURIComponent(dq)}` : ''}`), [status, dq, page, board]);
   const [edit, setEdit] = useState<any | null>(null); const [view, setView] = useState<string | null>(null);
   const counts = list.data?.counts ?? {}; const all = Object.values(counts).reduce((a: number, b: any) => a + b, 0) as number;
   return (
@@ -22,7 +23,10 @@ export default function Leads() {
         {[['', 'All', all], ...STATUSES.map((s) => [s, LABEL[s], counts[s] ?? 0])].map(([s, l, n]) => (
           <button key={s as string} onClick={() => { setStatus(s as string); setPage(1); }} className={cx('chip !px-3 !py-1.5 text-sm', status === s ? 'border-accent bg-accent/15 text-accent-text' : 'muted hover:bg-white/5')}>{l} <span className="ml-1 faint">{n}</span></button>))}
       </div>
-      <Card className="rise !p-0">
+      <div className="rise flex gap-2"><button onClick={() => setBoard(false)} className={cx('chip !px-4 !py-1.5 text-sm', !board && 'border-accent bg-accent/15 text-accent-text')}>List</button>
+        <button onClick={() => { setBoard(true); setStatus(''); setPage(1); }} className={cx('chip !px-4 !py-1.5 text-sm', board && 'border-accent bg-accent/15 text-accent-text')}>3D pipeline</button></div>
+      {board && list.data && <Pipeline3D leads={list.data.items} canManage={can('leads.manage')} onChanged={list.reload} onOpen={setView} />}
+      {!board && <Card className="rise !p-0">
         <div className="border-b hairline p-4"><SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search name or mobile" /></div>
         {list.loading && !list.data ? <PageLoader /> : list.error ? <div className="p-4"><ErrorNote error={list.error} /></div> : list.data!.items.length === 0 ? <Empty title="No leads here" text="Add a lead manually. Leads from Meta and WhatsApp can be connected in Integrations." /> : (<>
           <Table head={['Name', 'Mobile', 'Source', 'Status', 'Next follow-up', 'Owner']}>
@@ -30,7 +34,7 @@ export default function Leads() {
               <tr key={l.id} className="hover:bg-white/5"><Td><button className="font-medium hover:underline" onClick={() => setView(l.id)}>{l.name}</button></Td><Td>{l.mobile}</Td>
                 <Td className="capitalize">{l.source}</Td><Td><StatusChip status={l.status} label={LABEL[l.status]} /></Td><Td>{fmtDateTime(l.nextFollowUpAt)}</Td><Td>{l.assignedName ?? '—'}</Td></tr>))}
           </Table><Pager page={page} pageSize={20} total={list.data!.total} onPage={setPage} /></>)}
-      </Card>
+      </Card>}
       {edit && <LeadForm init={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); list.reload(); toast('ok', 'Lead saved'); }} />}
       {view && <LeadView id={view} onClose={() => { setView(null); list.reload(); }} onEdit={(l) => { setView(null); setEdit({ ...l, email: l.email ?? '', notes: l.notes ?? '', nextFollowUpAt: toLocalInput(l.nextFollowUpAt) }); }} />}
     </div>

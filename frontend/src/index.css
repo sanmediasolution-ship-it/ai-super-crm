@@ -111,3 +111,12 @@ body { @apply font-sans text-ink antialiased; background: #1b1917; }
 }
 .m-hero { background: linear-gradient(155deg, #ff7f9f 0%, #f59a74 55%, #f7c183 100%); }
 .no-scrollbar { scrollbar-width: none; } .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---- 3D motion ---- */
+@keyframes float { 0%,100% { transform: translate(-50%,-50%) translateY(0) } 50% { transform: translate(-50%,-50%) translateY(-10px) } }
+@keyframes page-in { from { opacity: 0; transform: perspective(1200px) translateY(18px) translateZ(-90px) rotateX(5deg); } to { opacity: 1; transform: none; } }
+.page-3d { animation: page-in .5s cubic-bezier(.2,.8,.2,1) both; transform-origin: 50% 0; }
+.tilt::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .2s;
+  background: radial-gradient(circle at var(--gx,50%) var(--gy,50%), rgba(255,255,255,.55), transparent 55%); }
+.tilt:hover::after { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .page-3d { animation: none } .tilt { transform: none !important } }

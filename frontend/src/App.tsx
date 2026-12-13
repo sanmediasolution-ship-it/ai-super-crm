@@ -12,6 +12,7 @@ import Dashboard from './pages/Dashboard';
 import Subscription from './pages/Subscription';
 import Settings from './pages/Settings';
 import Support from './pages/Support';
+import Trash from './pages/Trash';
 import ModulePlaceholder from './pages/ModulePlaceholder';
 import Customers from './pages/crm/Customers';
 import Leads from './pages/crm/Leads';
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="subscription" element={<Subscription />} />
           <Route path="settings" element={<Settings />} />
           <Route path="support" element={<Support />} />
+          <Route path="trash" element={<Trash />} />
           <Route path="customers" element={<Customers />} />
           <Route path="leads" element={<Leads />} />
           <Route path="appointments" element={<Appointments />} />

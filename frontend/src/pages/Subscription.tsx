@@ -23,10 +23,11 @@ export default function Subscription() {
   const { refresh } = useAuth(); const toast = useToast();
   const sub = useAsync(() => api.get<Sub>('/subscription'), []);
   const pays = useAsync(() => api.get<{ payments: Pay[] }>('/subscription/payments'), []);
+  const plans = useAsync(() => api.get<{ edition: string; current: string; plans: { code: string; name: string; price_paise: number; period_months: number; features: string[] }[] }>('/subscription/plans'), []);
   const [busy, setBusy] = useState(false); const [cancel, setCancel] = useState(false); const [billingOpen, setBillingOpen] = useState(false);
   const [err, setErr] = useState<unknown>(null);
 
-  const reloadAll = async () => { sub.reload(); pays.reload(); await refresh(); };
+  const reloadAll = async () => { sub.reload(); pays.reload(); plans.reload(); await refresh(); };
 
   async function pay() {
     setBusy(true); setErr(null);
@@ -47,6 +48,9 @@ export default function Subscription() {
     } catch (e) { setErr(e); } finally { setBusy(false); }
   }
 
+  async function switchPlan(code: string) {
+    try { await api.put('/subscription/plan', { planCode: code }); toast('ok', 'Plan changed'); await reloadAll(); } catch (e) { toast('err', errText(e)); }
+  }
   async function doCancel() {
     try { await api.post('/subscription/cancel'); toast('ok', 'Subscription cancelled. Access continues until the end of the period.'); setCancel(false); await reloadAll(); }
     catch (e) { toast('err', errText(e)); }
@@ -67,7 +71,7 @@ export default function Subscription() {
             <div><p className="text-xs muted">Current plan</p><h2 className="mt-0.5 text-xl font-semibold">{s.plan.name}</h2></div>
             <StatusChip status={s.effectiveStatus} />
           </div>
-          <p className="mt-4"><span className="text-4xl font-bold">{inr(s.plan.pricePaise)}</span><span className="muted"> / month</span></p>
+          <p className="mt-4"><span className="text-4xl font-bold">{inr(s.plan.pricePaise)}</span><span className="muted"> / {s.plan.periodMonths === 12 ? 'year' : s.plan.periodMonths === 1 ? 'month' : s.plan.periodMonths + ' months'}</span></p>
           <ul className="mt-4 space-y-2 text-sm">{s.plan.features.map((f) => <li key={f} className="flex gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" />{f}</li>)}</ul>
 
           <dl className="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
@@ -96,6 +100,13 @@ export default function Subscription() {
           <p className="mt-5 border-t hairline pt-4 text-xs faint">This is your CRM subscription. Charges your own customers pay you are separate and handled in the Payments module. WhatsApp, AI and voice usage are billed separately in future.</p>
         </Card>
       </div>
+
+      {s.canManage && (plans.data?.plans.length ?? 0) > 1 && !live && (
+        <Card className="rise"><h2 className="font-semibold">Choose your plan</h2><p className="mb-3 mt-1 text-xs muted">Pick before you pay. The selected plan is what you are charged for.</p>
+          <div className="grid gap-3 sm:grid-cols-2">{plans.data!.plans.map((p) => { const on = plans.data!.current === p.code; return (
+            <button key={p.code} onClick={() => !on && switchPlan(p.code)} aria-pressed={on} className={'rounded-2xl border p-4 text-left transition ' + (on ? 'border-accent bg-accent/10' : 'hairline bg-white/5 hover:bg-white/10')}>
+              <span className="block font-semibold">{p.name}</span><span className="mt-1 block text-2xl font-bold">{inr(p.price_paise)}<span className="text-sm font-normal muted"> / {p.period_months === 12 ? 'year' : p.period_months === 1 ? 'month' : p.period_months + ' months'}</span></span>
+              {p.period_months === 12 && <span className="mt-1 block text-xs text-accent-text">Billed once a year</span>}</button>); })}</div></Card>)}
 
       <Card className="rise !p-0">
         <h2 className="px-6 pb-2 pt-5 font-semibold">Payment history</h2>

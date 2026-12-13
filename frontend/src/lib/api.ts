@@ -1,3 +1,4 @@
+import { isLocalRequest } from './offline/mode';
 export class ApiError extends Error {
   status: number; code: string; details?: Record<string, string[]>;
   constructor(status: number, code: string, message: string, details?: Record<string, string[]>) {
@@ -6,6 +7,8 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, base = '/api'): Promise<T> {
+  // Offline edition: the data lives on this device, so these calls never leave it.
+  if (base === '/api' && isLocalRequest(path)) { const { localRequest } = await import('./offline/engine'); return (await localRequest(method, path, body)) as T; }
   const res = await fetch(base + path, {
     method, credentials: 'include',
     headers: { 'Content-Type': 'application/json', 'X-Requested-By': 'ai-super-crm' },

@@ -33,10 +33,12 @@ const registerSchema = z.object({
   branchCount: z.coerce.number().int().min(1).max(1000).optional(),
   website: optUrl, instagram: optText(), facebook: optText(),
   goals: z.array(z.enum(GOALS)).min(1, 'Select at least one'),
+  edition: z.enum(['cloud', 'offline']).default('cloud'),
 }).refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' });
 
-authRouter.get('/categories', (_req, res) => {
-  res.json({ categories: CATEGORIES.map((k) => ({ key: k, ...CATEGORY_INFO[k] })), goals: GOALS });
+authRouter.get('/categories', async (_req, res) => {
+  const plans = (await sys.query(`SELECT code, name, edition, price_paise, period_months, trial_days FROM plans WHERE is_active ORDER BY edition, price_paise`)).rows;
+  res.json({ categories: CATEGORIES.map((k) => ({ key: k, ...CATEGORY_INFO[k] })), goals: GOALS, plans });
 });
 
 async function issueToken(userId: string, purpose: 'verify_email' | 'reset_password', ttlMs: number) {
@@ -70,10 +72,13 @@ authRouter.post('/register', registerLimiter, async (req, res) => {
   });
 });
 
+/** The Offline edition ships the core records; the rest need the cloud (invoicing, staff, integrations, AI). */
+const OFFLINE_MODULES = new Set(['dashboard', 'leads', 'customers', 'appointments', 'calendar', 'services', 'settings', 'subscription']);
+
 async function buildMe(userId: string) {
   const { rows } = await sys.query(
     `SELECT u.id, u.email, u.full_name, u.mobile, u.is_owner, r.name AS role_name, r.permissions,
-            t.id AS tenant_id, t.name AS business, t.category, bp.onboarding_completed_at, bp.currency,
+            t.id AS tenant_id, t.name AS business, t.category, t.edition, bp.onboarding_completed_at, bp.currency,
             s.status, s.trial_start, s.trial_end, s.current_period_end, s.current_period_start
        FROM users u JOIN roles r ON r.id=u.role_id JOIN tenants t ON t.id=u.tenant_id
        JOIN business_profiles bp ON bp.tenant_id=t.id JOIN subscriptions s ON s.tenant_id=t.id WHERE u.id=$1`, [userId]);
@@ -82,10 +87,10 @@ async function buildMe(userId: string) {
   const category = r.category as Category;
   return {
     user: { id: r.id, email: r.email, fullName: r.full_name, mobile: r.mobile, isOwner: r.is_owner, role: r.role_name },
-    tenant: { id: r.tenant_id, name: r.business, category, categoryLabel: CATEGORY_INFO[category].label, currency: r.currency,
+    tenant: { id: r.tenant_id, name: r.business, category, edition: r.edition as 'cloud' | 'offline', categoryLabel: CATEGORY_INFO[category].label, currency: r.currency,
       onboardingCompleted: !!r.onboarding_completed_at },
     permissions: r.permissions as string[],
-    modules: modulesFor(category, r.permissions),
+    modules: modulesFor(category, r.permissions).filter((m) => r.edition !== 'offline' || OFFLINE_MODULES.has(m.key)),
     widgets: WIDGETS[category],
     vocabulary: PROFILES[category].labels,
     subscription: { status: r.status, effectiveStatus: acc.effective, hasAccess: acc.hasAccess, remainingDays: acc.remainingDays,
@@ -141,11 +146,18 @@ authRouter.post('/resend-verification', sensitiveLimiter, async (req, res) => {
 authRouter.post('/login', loginLimiter, async (req, res) => {
   const { email, password: pw } = parse(z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(128) }), req.body);
   const { rows } = await sys.query(
-    `SELECT u.*, t.status AS tenant_status, t.deleted_at AS tenant_deleted FROM users u JOIN tenants t ON t.id=u.tenant_id
+    `SELECT u.*, t.status AS tenant_status, t.deleted_at AS tenant_deleted, t.deleted_by AS tenant_deleted_by FROM users u JOIN tenants t ON t.id=u.tenant_id
       WHERE lower(u.email)=$1 AND u.deleted_at IS NULL`, [email]);
   const u = rows[0];
   const generic = new ApiError(401, 'invalid_credentials', 'Incorrect email or password');
-  if (!u || u.tenant_deleted) { await verifyPassword(pw, '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid.'); throw generic; }
+  if (!u) { await verifyPassword(pw, '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid.'); throw generic; }
+  if (u.tenant_deleted) {
+    // Closed workspace: only the owner who knows the password learns it can still be restored within the retention window.
+    const left = Math.ceil(config.ACCOUNT_RETENTION_DAYS - (Date.now() - new Date(u.tenant_deleted).getTime()) / 86_400_000);
+    if (u.is_owner && u.tenant_deleted_by === 'owner' && left > 0 && (await verifyPassword(pw, u.password_hash)))
+      throw new ApiError(403, 'account_pending_deletion', `This account was deleted and will be erased in ${left} day${left === 1 ? '' : 's'}. You can restore it.`, { daysLeft: [String(left)] });
+    await verifyPassword(pw, '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalid.'); throw generic;
+  }
   if (u.locked_until && new Date(u.locked_until) > new Date()) throw new ApiError(429, 'account_locked', 'Too many failed attempts. Try again in 15 minutes.');
   if (!(await verifyPassword(pw, u.password_hash))) {
     const failed = u.failed_login_count + 1;
@@ -158,6 +170,23 @@ authRouter.post('/login', loginLimiter, async (req, res) => {
 
   await sys.query('UPDATE users SET failed_login_count=0, locked_until=NULL, last_login_at=now() WHERE id=$1', [u.id]);
   await withSystem((c) => audit(c, { tenantId: u.tenant_id, actorType: 'user', actorId: u.id, action: 'user.login', ip: req.ip }));
+  setUserCookie(res, u.id, u.tenant_id);
+  res.json(await buildMe(u.id));
+});
+
+authRouter.post('/restore-account', loginLimiter, async (req, res) => {
+  const { email, password: pw } = parse(z.object({ email: z.string().trim().toLowerCase().email(), password: z.string().min(1).max(128) }), req.body);
+  const { rows } = await sys.query(
+    `SELECT u.id, u.tenant_id, u.password_hash, u.full_name, u.email, t.name AS business, t.deleted_at, t.deleted_by FROM users u JOIN tenants t ON t.id=u.tenant_id
+      WHERE lower(u.email)=$1 AND u.is_owner AND u.deleted_at IS NULL`, [email]);
+  const u = rows[0]; const generic = new ApiError(401, 'invalid_credentials', 'Incorrect email or password');
+  if (!u || !u.deleted_at || u.deleted_by !== 'owner' || !(await verifyPassword(pw, u.password_hash))) throw generic;
+  if (Date.now() - new Date(u.deleted_at).getTime() > config.ACCOUNT_RETENTION_DAYS * 86_400_000) throw new ApiError(410, 'account_erased', 'The restore period has ended and this account has been erased.');
+  await withSystem(async (c) => {
+    await c.query('UPDATE tenants SET deleted_at=NULL WHERE id=$1', [u.tenant_id]);
+    await audit(c, { tenantId: u.tenant_id, actorType: 'user', actorId: u.id, action: 'account.restored', ip: req.ip });
+  });
+  void sendTemplate('account_restored', u.email, { name: u.full_name, business: u.business, link: `${config.APP_URL}/app` }, u.tenant_id);
   setUserCookie(res, u.id, u.tenant_id);
   res.json(await buildMe(u.id));
 });

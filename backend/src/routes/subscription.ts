@@ -33,6 +33,27 @@ subscriptionRouter.get('/', requirePermission('subscription.view'), async (req, 
   });
 });
 
+subscriptionRouter.get('/plans', requirePermission('subscription.view'), async (req, res) => {
+  const out = await withTenant(req.auth!.tenantId, async (c) => {
+    const t = (await c.query('SELECT edition FROM tenants')).rows[0];
+    const cur = (await c.query('SELECT p.code FROM subscriptions s JOIN plans p ON p.id=s.plan_id')).rows[0];
+    const plans = (await c.query(`SELECT code, name, price_paise, currency, period_months, trial_days, features FROM plans WHERE is_active AND edition=$1 ORDER BY price_paise`, [t.edition])).rows;
+    return { edition: t.edition, current: cur.code, plans };
+  });
+  res.json(out);
+});
+
+subscriptionRouter.put('/plan', requirePermission('subscription.manage'), async (req, res) => {
+  const { planCode } = parse(z.object({ planCode: z.string().min(2).max(40) }), req.body);
+  await withTenant(req.auth!.tenantId, async (c) => {
+    const t = (await c.query('SELECT edition FROM tenants')).rows[0];
+    const p = (await c.query('SELECT id FROM plans WHERE code=$1 AND is_active AND edition=$2', [planCode, t.edition])).rows[0];
+    if (!p) throw new ApiError(400, 'invalid_plan', 'That plan is not available for your edition.');
+    await c.query('UPDATE subscriptions SET plan_id=$1', [p.id]);
+  });
+  res.json({ ok: true });
+});
+
 subscriptionRouter.get('/payments', requirePermission('subscription.view'), async (req, res) => {
   const rows = await withTenant(req.auth!.tenantId, async (c) =>
     (await c.query(`SELECT id, kind, amount_paise, currency, status, method, invoice_number, paid_at, period_start, period_end, failure_reason, created_at
@@ -44,7 +65,7 @@ subscriptionRouter.post('/checkout', requirePermission('subscription.manage'), a
   const a = req.auth!;
   const { sub, plan } = await withTenant(a.tenantId, async (c) => {
     const sub = (await c.query('SELECT * FROM subscriptions')).rows[0];
-    const plan = (await c.query('SELECT id, price_paise, currency, is_active FROM plans WHERE id=$1', [sub.plan_id])).rows[0];
+    const plan = (await c.query('SELECT id, name, price_paise, currency, is_active FROM plans WHERE id=$1', [sub.plan_id])).rows[0];
     return { sub, plan };
   });
   if (sub.status === 'suspended') throw new ApiError(403, 'account_suspended', 'This account is suspended. Please contact support.');
@@ -60,7 +81,7 @@ subscriptionRouter.post('/checkout', requirePermission('subscription.manage'), a
        VALUES ($1,$2,$3,$4,$5,$6,'created')`, [a.tenantId, sub.id, plan.id, order.id, order.amount, order.currency]);
   });
   res.status(201).json({ orderId: order.id, amount: order.amount, currency: order.currency, keyId: config.RAZORPAY_KEY_ID,
-    prefill: { name: a.fullName, email: a.email }, description: 'AI SUPER CRM – Professional Plan' });
+    prefill: { name: a.fullName, email: a.email }, description: plan.name });
 });
 
 // Never trust the browser's "payment succeeded": verify the signature server-side first.

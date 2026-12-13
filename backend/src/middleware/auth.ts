@@ -12,7 +12,7 @@ export const ADMIN_COOKIE = 'asc_admin';
 export type AuthContext = {
   userId: string; tenantId: string; email: string; fullName: string; isOwner: boolean;
   roleName: string; permissions: string[]; business: string; category: Category;
-  tenantStatus: string;
+  tenantStatus: string; edition: 'cloud' | 'offline';
   subscription: { status: SubStatus; effective: SubStatus; hasAccess: boolean; accessUntil: Date | null; remainingDays: number };
 };
 export type AdminContext = { adminId: string; email: string; name: string };
@@ -46,7 +46,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     const { rows } = await sys.query(
       `SELECT u.id, u.tenant_id, u.email, u.full_name, u.is_owner, u.status AS user_status, u.deleted_at AS user_deleted,
               u.email_verified_at, r.name AS role_name, r.permissions,
-              t.name AS business, t.category, t.status AS tenant_status, t.deleted_at AS tenant_deleted,
+              t.name AS business, t.category, t.edition, t.status AS tenant_status, t.deleted_at AS tenant_deleted,
               s.status AS sub_status, s.trial_start, s.trial_end, s.current_period_start, s.current_period_end
          FROM users u JOIN roles r ON r.id=u.role_id JOIN tenants t ON t.id=u.tenant_id
          JOIN subscriptions s ON s.tenant_id=t.id
@@ -60,7 +60,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
     req.auth = {
       userId: r.id, tenantId: r.tenant_id, email: r.email, fullName: r.full_name, isOwner: r.is_owner,
       roleName: r.role_name, permissions: r.permissions, business: r.business, category: r.category,
-      tenantStatus: r.tenant_status,
+      tenantStatus: r.tenant_status, edition: r.edition,
       subscription: { status: r.sub_status, effective: acc.effective, hasAccess: acc.hasAccess, accessUntil: acc.accessUntil, remainingDays: acc.remainingDays },
     };
     next();
@@ -74,6 +74,8 @@ export const requirePermission = (perm: string) => (req: Request, _res: Response
 
 /** Paid CRM functionality is blocked once the trial/subscription lapses. Subscription, settings and support stay reachable. */
 export function requireActiveSubscription(req: Request, _res: Response, next: NextFunction) {
+  // Offline edition: business records live only on the customer's own device and are never stored or served from the cloud.
+  if (req.auth?.edition === 'offline') return next(new ApiError(403, 'offline_edition', 'This workspace keeps its data on your own device. This feature is only available in the Cloud edition.'));
   if (req.auth?.subscription.hasAccess) return next();
   next(new ApiError(402, 'subscription_required', 'Your trial or subscription has ended. Subscribe to continue using the CRM.', { status: req.auth?.subscription.effective }));
 }

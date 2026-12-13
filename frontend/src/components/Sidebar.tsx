@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutGrid, Sparkles, Target, Users, CalendarCheck, CalendarDays, Scissors, UserRoundCog, UsersRound, Building2, Wallet, FileText,
-  Crown, Boxes, Workflow, BarChart3, Plug, Bell, Settings, CreditCard, Search, ChevronLeft, ChevronRight, ChevronsUpDown, Sun, Moon, LogOut, LifeBuoy,
+  Crown, Boxes, Workflow, BarChart3, Plug, Bell, Settings, CreditCard, Search, ChevronLeft, ChevronRight, ChevronsUpDown, Sun, Moon, LogOut, LifeBuoy, Trash2,
 } from 'lucide-react';
 import { Logo } from './Backdrop';
 import { cx } from './ui';
@@ -13,7 +13,7 @@ export const ICONS: Record<string, typeof LayoutGrid> = {
   dashboard: LayoutGrid, ai_assistant: Sparkles, leads: Target, customers: Users, appointments: CalendarCheck, calendar: CalendarDays,
   services: Scissors, professionals: UserRoundCog, staff: UsersRound, branches: Building2, payments: Wallet, invoices: FileText,
   memberships: Crown, inventory: Boxes, automations: Workflow, reports: BarChart3, integrations: Plug, notifications: Bell,
-  settings: Settings, subscription: CreditCard, support: LifeBuoy,
+  settings: Settings, subscription: CreditCard, support: LifeBuoy, trash: Trash2,
 };
 export const pathFor = (k: string) => (k === 'dashboard' ? '/app' : `/app/${k}`);
 
@@ -25,7 +25,7 @@ export function Sidebar({ collapsed, onToggle, onNavigate, openSearch }: { colla
   const nav = useNavigate();
   const [menu, setMenu] = useState(false);
   if (!me) return null;
-  const groups = ['MAIN', 'WORKSPACE', 'ACCOUNT'].map((g) => ({ g, items: [...me.modules, { key: 'support', group: 'ACCOUNT', phase: 1, built: true, label: 'Support' } as Module].filter((m) => m.group === g) }));
+  const groups = ['MAIN', 'WORKSPACE', 'ACCOUNT'].map((g) => ({ g, items: [...me.modules, { key: 'support', group: 'ACCOUNT', phase: 1, built: true, label: 'Support' } as Module, { key: 'trash', group: 'ACCOUNT', phase: 1, built: true, label: 'Trash' } as Module].filter((m) => m.group === g) }));
 
   const Item = ({ m }: { m: Module }) => {
     const Icon = ICONS[m.key] ?? LayoutGrid;

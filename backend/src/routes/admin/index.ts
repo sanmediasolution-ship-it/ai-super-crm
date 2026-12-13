@@ -173,7 +173,7 @@ adminRouter.delete('/businesses/:id', async (req, res) => {
     const t = await guardTenant(c, req.params.id as string);
     if (t.deleted_at) throw conflict('Already deleted');
     if (confirmName !== t.name) throw new ApiError(400, 'confirmation_mismatch', 'Type the exact business name to confirm deletion');
-    await c.query('UPDATE tenants SET deleted_at=now() WHERE id=$1', [t.id]);
+    await c.query("UPDATE tenants SET deleted_at=now(), deleted_by='admin' WHERE id=$1", [t.id]);
     await audit(c, { ...actor(req), tenantId: t.id, action: 'tenant.deleted', entityType: 'tenant', entityId: t.id, meta: { name: t.name, purgeAfterDays: config.ACCOUNT_RETENTION_DAYS } });
   });
   res.json({ ok: true, purgeAfterDays: config.ACCOUNT_RETENTION_DAYS });
@@ -183,7 +183,7 @@ adminRouter.post('/businesses/:id/restore', async (req, res) => {
   await withSystem(async (c) => {
     const t = await guardTenant(c, req.params.id as string);
     if (!t.deleted_at) throw conflict('This account is not deleted');
-    await c.query('UPDATE tenants SET deleted_at=NULL WHERE id=$1', [t.id]);
+    await c.query('UPDATE tenants SET deleted_at=NULL, deleted_by=NULL WHERE id=$1', [t.id]);
     await audit(c, { ...actor(req), tenantId: t.id, action: 'tenant.restored', entityType: 'tenant', entityId: t.id });
   });
   res.json({ ok: true });

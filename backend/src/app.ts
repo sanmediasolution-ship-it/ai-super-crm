@@ -11,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { authRouter } from './routes/auth.js';
 import { tenantRouter } from './routes/tenant.js';
 import { crmRouter } from './routes/crm.js';
+import { trashRouter } from './routes/trash.js';
 import { billingRouter } from './routes/billing.js';
 import { integrationsRouter } from './routes/integrations.js';
 import { aiRouter } from './routes/ai.js';
@@ -51,6 +52,7 @@ export function createApp() {
   app.use('/api/subscription', subscriptionRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api', tenantRouter);
+  app.use('/api', trashRouter);
   app.use('/api', crmRouter);
   app.use('/api', billingRouter);
   app.use('/api', integrationsRouter);

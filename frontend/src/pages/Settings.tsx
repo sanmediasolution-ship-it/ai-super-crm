@@ -4,12 +4,13 @@ import { api, fieldError } from '../lib/api';
 import { can, useAuth } from '../lib/auth';
 import { Button, Card, ErrorNote, PageLoader, SelectField, TextField, cx, errText, useAsync, useToast } from '../components/ui';
 
-const TABS = ['Business', 'Profile & security', 'Integrations'] as const;
+const TABS = ['Business', 'Profile & security', 'Integrations', 'Data & account'] as const;
 const INTEGRATIONS = [
   ['WhatsApp Business', 'Phase 4'], ['Google Calendar', 'Phase 4'], ['Facebook', 'Phase 4'], ['Instagram', 'Phase 4'],
   ['Razorpay (subscription billing)', 'Platform-managed'], ['Email provider', 'Platform-managed'], ['AI provider', 'Phase 5'],
 ];
 
+import DataAccount from './DataAccount';
 export default function Settings() {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Business');
   return (
@@ -17,7 +18,7 @@ export default function Settings() {
       <h1 className="rise px-1 text-3xl font-bold tracking-tight">Settings</h1>
       <div role="tablist" className="rise flex gap-2 overflow-x-auto px-1">{TABS.map((t) => (
         <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={cx('whitespace-nowrap rounded-full border px-4 py-2 text-sm transition', tab === t ? 'border-accent bg-accent font-semibold text-accent-ink' : 'hairline bg-white/5 hover:bg-white/10')}>{t}</button>))}</div>
-      {tab === 'Business' && <BusinessTab />}{tab === 'Profile & security' && <ProfileTab />}{tab === 'Integrations' && <IntegrationsTab />}
+      {tab === 'Business' && <BusinessTab />}{tab === 'Profile & security' && <ProfileTab />}{tab === 'Integrations' && <IntegrationsTab />}{tab === 'Data & account' && <DataAccount />}
     </div>
   );
 }

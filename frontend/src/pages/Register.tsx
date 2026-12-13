@@ -12,8 +12,9 @@ const empty = { fullName: '', businessName: '', email: '', mobile: '', password:
   employeeCount: '', branchCount: '1', website: '', instagram: '', facebook: '' };
 
 export default function Register() {
-  const meta = useAsync(() => api.get<{ categories: Cat[]; goals: string[] }>('/auth/categories'), []);
+  const meta = useAsync(() => api.get<{ categories: Cat[]; goals: string[]; plans: { code: string; name: string; edition: 'cloud' | 'offline'; price_paise: number; period_months: number }[] }>('/auth/categories'), []);
   const [cat, setCat] = useState<string | null>(null);
+  const [edition, setEdition] = useState<'cloud' | 'offline'>('cloud');
   const [f, setF] = useState(empty);
   const [goals, setGoals] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ export default function Register() {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       const r = await api.post<{ email: string; devVerificationUrl?: string }>('/auth/register', {
-        ...f, category: cat, goals,
+        ...f, category: cat, goals, edition,
         employeeCount: f.employeeCount === '' ? undefined : Number(f.employeeCount), branchCount: f.branchCount === '' ? undefined : Number(f.branchCount),
       });
       setDone({ email: r.email, devUrl: r.devVerificationUrl });
@@ -102,6 +103,16 @@ export default function Register() {
               <TextField label="Facebook page" value={f.facebook} onChange={set('facebook')} />
             </div></Card>
 
+          <Card><h2 className="font-semibold">Where should your data live?</h2>
+            <p className="mb-4 mt-1 text-sm muted">Both editions start with a 14-day free trial.</p>
+            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Edition">
+              {(['cloud', 'offline'] as const).map((ed) => { const pl = (meta.data?.plans ?? []).filter((p) => p.edition === ed); const on = edition === ed; return (
+                <button type="button" role="radio" aria-checked={on} key={ed} onClick={() => setEdition(ed)} className={cx('rounded-2xl border p-4 text-left transition', on ? 'border-accent bg-accent/10' : 'hairline bg-white/5 hover:bg-white/10')}>
+                  <span className="block font-semibold">{ed === 'cloud' ? 'Cloud' : 'Offline (on your device)'}</span>
+                  <span className="mt-1 block text-sm muted">{ed === 'cloud' ? 'Saved securely online. Use it from any phone or computer, with your whole team, invoices, reports and AI.' : 'Installs like an app and saves customers, leads, appointments and services only on your own device. Works with no internet. You keep your own backups.'}</span>
+                  <span className="mt-2 block text-sm font-semibold">{pl.map((p) => `₹${(p.price_paise / 100).toLocaleString('en-IN')}/${p.period_months === 12 ? 'year' : p.period_months === 1 ? 'month' : `${p.period_months} months`}`).join(' or ')}</span>
+                </button>); })}</div></Card>
+
           <Card><h2 className="font-semibold">What do you want to manage using AI SUPER CRM?</h2>
             <p className="mb-4 mt-1 text-sm muted">Select all that apply.</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Goals">
@@ -115,7 +126,7 @@ export default function Register() {
 
           <div className="flex flex-col items-center gap-3 pb-4">
             <Button type="submit" loading={busy} className="w-full max-w-sm py-3.5 text-base">Create account · 14-day free trial</Button>
-            <p className="text-center text-xs faint">No payment needed to start. After the trial, ₹999/month.</p>
+            <p className="text-center text-xs faint">No payment needed to start. After the trial, pay only for the edition you picked.</p>
           </div>
         </form>
       )}

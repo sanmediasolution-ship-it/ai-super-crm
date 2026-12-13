@@ -9,6 +9,7 @@ export type ProvisionInput = {
   address?: string; city?: string; state?: string; country?: string;
   employeeCount?: number; branchCount?: number; website?: string; instagram?: string; facebook?: string;
   goals?: string[];
+  edition?: 'cloud' | 'offline';
   createdBy: 'self' | 'super_admin';
   /** Super-admin-created accounts skip email verification and start the trial immediately. */
   preVerified?: boolean;
@@ -21,8 +22,8 @@ export async function provisionTenant(input: ProvisionInput, ip?: string, adminI
     if (dupe.rowCount) throw conflict('An account with this email already exists', 'email_taken');
 
     const t = await c.query(
-      `INSERT INTO tenants (name, category, created_by, status) VALUES ($1,$2,$3,$4) RETURNING id`,
-      [input.businessName, input.category, input.createdBy, input.preVerified ? 'active' : 'pending_verification']);
+      `INSERT INTO tenants (name, category, created_by, status, edition) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [input.businessName, input.category, input.createdBy, input.preVerified ? 'active' : 'pending_verification', input.edition ?? 'cloud']);
     const tenantId: string = t.rows[0].id;
 
     await c.query(
@@ -50,7 +51,7 @@ export async function provisionTenant(input: ProvisionInput, ip?: string, adminI
        input.preVerified ? new Date() : null]);
     const userId: string = u.rows[0].id;
 
-    const plan = await c.query(`SELECT id FROM plans WHERE code='professional'`);
+    const plan = await c.query(`SELECT id FROM plans WHERE code=$1`, [input.edition === 'offline' ? 'offline_yearly' : 'professional']);
     await c.query(
       `INSERT INTO subscriptions (tenant_id, plan_id, status, billing_name, billing_email) VALUES ($1,$2,'trial',$3,$4)`,
       [tenantId, plan.rows[0].id, input.businessName, input.email.trim()]);

@@ -6,12 +6,13 @@ import { audit } from '../services/audit.js';
 import { sendTemplate } from '../services/email.js';
 import { dateIN } from '../utils/format.js';
 import { runAllAutomations } from '../services/automation.js';
+import { purgeExpiredTrash } from '../services/trash.js';
 
 const link = () => `${config.APP_URL}/app/subscription`;
 
 /** Persists lapsed subscriptions, sends expiry reminders and purges accounts past their retention window. */
 export async function runMaintenance() {
-  const summary = { expired: 0, warned: 0, purged: 0 };
+  const summary = { expired: 0, warned: 0, purged: 0, trashErased: 0, trashAnonymized: 0 };
 
   const expired = await sys.query(
     `UPDATE subscriptions s SET status='expired'
@@ -46,6 +47,8 @@ export async function runMaintenance() {
     });
     summary.purged++;
   }
+  const tr = await withSystem((c) => purgeExpiredTrash(c, config.TRASH_RETENTION_DAYS));
+  summary.trashErased = tr.deleted; summary.trashAnonymized = tr.anonymized;
   return summary;
 }
 

@@ -16,6 +16,9 @@ export default function Login() {
     try { const me = await api.post<Me>('/auth/login', { email, password }); setMe(me); nav((loc.state as any)?.from ?? '/app', { replace: true }); }
     catch (e2) { setErr(e2); } finally { setBusy(false); }
   }
+  async function restoreAccount() {
+    setBusy(true); try { const me = await api.post<Me>('/auth/restore-account', { email, password }); setMe(me); nav('/app', { replace: true }); } catch (e2) { setErr(e2); } finally { setBusy(false); }
+  }
   async function resend() {
     const r = await api.post<{ devVerificationUrl?: string }>('/auth/resend-verification', { email }); setResent({ url: r.devVerificationUrl });
   }
@@ -27,6 +30,9 @@ export default function Login() {
         {err instanceof ApiError && err.code === 'email_not_verified' && (
           <div className="text-sm"><button type="button" onClick={resend} className="font-semibold text-accent-text underline">Resend verification email</button>
             {resent && <p className="mt-2 muted">If the address is registered, a new link is on its way.{resent.url && <> Dev link: <a className="break-all underline" href={resent.url}>open</a></>}</p>}</div>)}
+        {err instanceof ApiError && err.code === 'account_pending_deletion' && (
+          <div className="rounded-2xl border hairline bg-white/5 p-3 text-sm"><p>This workspace was deleted. You can still restore it{typeof (err.details as any)?.daysLeft === 'number' ? ` (${(err.details as any).daysLeft} days left)` : ''}.</p>
+            <Button type="button" className="mt-2" loading={busy} onClick={restoreAccount}>Restore my account</Button></div>)}
         <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
         <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         <Button type="submit" loading={busy} className="w-full py-3">Sign in</Button>

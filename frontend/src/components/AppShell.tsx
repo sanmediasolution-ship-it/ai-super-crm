@@ -1,3 +1,4 @@
+import { OfflineBar } from './OfflineBar';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, Home, LayoutGrid, Menu, Search, Sparkles, X } from 'lucide-react';
@@ -120,7 +121,7 @@ export function AppShell() {
           <MobileChrome onSearch={() => setSearch(true)} onMore={() => setDrawer(true)} />
           {banner && <div role="status" className={cx('mb-4 flex flex-wrap items-center gap-3 rounded-3xl border px-5 py-3 text-sm', banner.tone)}>
             <span>{banner.text}</span><Link to="/app/subscription" className="ml-auto font-semibold underline">Manage subscription</Link></div>}
-          <Outlet />
+          <OfflineBar /><Outlet />
         </main>
       </div>
       <CommandPalette open={search} onClose={() => setSearch(false)} />

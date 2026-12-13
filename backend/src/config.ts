@@ -39,6 +39,7 @@ const schema = z.object({
   AI_MODEL: z.string().default('claude-sonnet-5-5'),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).default(200), // AI requests per business per day (cost control)
   ACCOUNT_RETENTION_DAYS: z.coerce.number().default(30),
+  TRASH_RETENTION_DAYS: z.coerce.number().int().min(1).default(30), // deleted records stay restorable this long
   SEED_SUPERADMIN_EMAIL: opt,
   SEED_SUPERADMIN_PASSWORD: opt,
   SEED_SUPERADMIN_NAME: z.string().default('Platform Owner'),

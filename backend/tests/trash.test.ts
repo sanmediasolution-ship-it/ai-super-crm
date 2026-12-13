@@ -111,7 +111,7 @@ describe('editions and plans', () => {
     const me = (await off.agent.get('/api/auth/me')).body; expect(me.tenant.edition).toBe('offline');
     const pl = (await off.agent.get('/api/subscription/plans')).body;
     expect(pl.current).toBe('offline_yearly'); expect(pl.plans.map((p: any) => p.code)).toEqual(['offline_yearly']);
-    expect(pl.plans[0].price_paise).toBe(249900);
+    expect(pl.plans[0].price_paise).toBe(349900);
     expect((await off.agent.put('/api/subscription/plan').set(H).send({ planCode: 'cloud_yearly' })).status).toBe(400);
 
     const cl = await makeTenant();

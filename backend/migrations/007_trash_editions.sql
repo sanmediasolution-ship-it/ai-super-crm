@@ -10,7 +10,7 @@ UPDATE plans SET name='AI SUPER CRM – Cloud Monthly',
 INSERT INTO plans (code, name, price_paise, period_months, trial_days, edition, features) VALUES
  ('cloud_yearly','AI SUPER CRM – Cloud Yearly', 999000, 12, 14, 'cloud',
   '["Everything in Cloud Monthly","Two months free (pay for 10, get 12)","Data saved securely in the cloud, on every device","30-day trash bin with restore"]'),
- ('offline_yearly','AI SUPER CRM – Offline Yearly', 249900, 12, 14, 'offline',
+ ('offline_yearly','AI SUPER CRM – Offline Yearly', 349900, 12, 14, 'offline',
   '["Your data stays on your own phone or computer (no cloud copy)","Works with no internet after install","Customers, leads, appointments and services","Backup and restore file you control","30-day trash bin with restore"]');
 
 -- Trash lookups for purge jobs.

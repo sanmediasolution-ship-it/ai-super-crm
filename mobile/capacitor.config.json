@@ -1,0 +1,3 @@
+{ "appId": "com.sanmediasolution.aisupercrm", "appName": "AI SUPER CRM", "webDir": "www",
+  "server": { "url": "https://ai-super-crm-san-media-solution.vercel.app", "cleartext": false, "allowNavigation": ["ai-super-crm-san-media-solution.vercel.app"] },
+  "ios": { "contentInset": "always", "backgroundColor": "#f7d9ea" }, "android": { "backgroundColor": "#f7d9ea" } }

@@ -110,13 +110,13 @@ describe('editions and plans', () => {
     const off = await makeTenant({ edition: 'offline' });
     const me = (await off.agent.get('/api/auth/me')).body; expect(me.tenant.edition).toBe('offline');
     const pl = (await off.agent.get('/api/subscription/plans')).body;
-    expect(pl.current).toBe('offline_yearly'); expect(pl.plans.map((p: any) => p.code)).toEqual(['offline_yearly']);
-    expect(pl.plans[0].price_paise).toBe(349900);
+    expect(pl.current).toBe('offline_monthly'); expect(pl.plans.map((p: any) => p.code)).toEqual(['offline_monthly', 'offline_yearly']);
+    expect(pl.plans[1].price_paise).toBe(499000);
     expect((await off.agent.put('/api/subscription/plan').set(H).send({ planCode: 'cloud_yearly' })).status).toBe(400);
 
     const cl = await makeTenant();
     const cp = (await cl.agent.get('/api/subscription/plans')).body;
-    expect(cp.plans.map((p: any) => p.code).sort()).toEqual(['cloud_yearly', 'professional']);
+    expect(cp.plans.map((p: any) => p.code).sort()).toEqual(['cloud_basic_monthly', 'cloud_basic_yearly', 'cloud_yearly', 'professional']);
     expect((await cl.agent.put('/api/subscription/plan').set(H).send({ planCode: 'cloud_yearly' })).status).toBe(200);
     expect((await cl.agent.get('/api/subscription')).body.plan).toMatchObject({ code: 'cloud_yearly', pricePaise: 999000, periodMonths: 12 });
     expect(regBody().goals.length).toBeGreaterThan(0);
@@ -143,5 +143,39 @@ describe('confirm-password and public plan list', () => {
     expect((await agent.post('/api/account/confirm-password').set(H).send({ password: PW })).status).toBe(200);
     const c = await request(app).get('/api/auth/categories');
     const eds = new Set(c.body.plans.map((p: any) => p.edition)); expect(eds.has('cloud') && eds.has('offline')).toBe(true);
+  });
+});
+
+describe('plan tiers: seat limits, feature gates, custom requests', () => {
+  const staff = (agent: any, i: number, roleKey: string) => agent.post('/api/staff').set(H).send({ fullName: `S ${roleKey} ${i}`, email: `s${roleKey}${i}${Date.now()}@example.com`, roleKey });
+  it('Online Basic caps users/doctors at 3 each and hides AI + integrations; Pro lifts them', async () => {
+    const { agent } = await makeTenant();
+    expect((await agent.put('/api/subscription/plan').set(H).send({ planCode: 'cloud_basic_monthly' })).status).toBe(200);
+    for (let i = 0; i < 2; i++) expect((await staff(agent, i, 'receptionist')).status).toBe(201); // owner + 2 = 3 users
+    const over = await staff(agent, 9, 'receptionist'); expect(over.status).toBe(403); expect(over.body.error.code).toBe('plan_limit');
+    for (let i = 0; i < 3; i++) expect((await staff(agent, i, 'professional')).status).toBe(201);
+    expect((await staff(agent, 9, 'professional')).body.error.code).toBe('plan_limit');
+    const ai = await agent.get('/api/ai/status'); expect(ai.status).toBe(403); expect(ai.body.error.code).toBe('plan_feature');
+    expect((await agent.get('/api/integrations')).status).toBe(403);
+    const me = (await agent.get('/api/auth/me')).body; const keys = me.modules.map((m: any) => m.key);
+    expect(keys).not.toContain('ai_assistant'); expect(keys).not.toContain('integrations'); expect(me.plan.tier).toBe('basic');
+    await agent.put('/api/subscription/plan').set(H).send({ planCode: 'professional' });
+    expect((await agent.get('/api/ai/status')).status).toBe(200);
+    expect((await staff(agent, 9, 'receptionist')).status).toBe(201);
+  });
+  it('offers sensible list prices and accepts custom-pack requests', async () => {
+    const plans = (await request(app).get('/api/auth/categories')).body.plans as any[];
+    const by = Object.fromEntries(plans.map((p) => [p.code, p]));
+    expect([by.offline_monthly.price_paise, by.offline_monthly.list_price_paise]).toEqual([49900, 99900]);
+    expect([by.cloud_basic_monthly.price_paise, by.cloud_basic_monthly.list_price_paise]).toEqual([69900, 100000]);
+    expect([by.professional.price_paise, by.professional.list_price_paise]).toEqual([99900, 169900]);
+    expect((await request(app).post('/api/auth/custom-request').set(H).send({ name: 'A', email: 'bad', requirements: 'x' })).status).toBe(400);
+    const ok = await request(app).post('/api/auth/custom-request').set(H).send({ name: 'Priya', email: 'priya@example.com', phone: '9840012345', business: 'Glow', usersNeeded: 25, requirements: 'Need 25 users and WhatsApp reminders.' });
+    expect(ok.status).toBe(201);
+    expect((await sys.query("SELECT 1 FROM custom_requests WHERE email='priya@example.com'")).rowCount).toBeGreaterThan(0);
+  });
+  it('registers on a chosen plan and rejects a plan from the other edition', async () => {
+    const bad = await request(app).post('/api/auth/register').set(H).send({ ...regBody(), edition: 'offline', planCode: 'professional' });
+    expect(bad.status).toBe(400);
   });
 });

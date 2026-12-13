@@ -13,6 +13,7 @@ export type AuthContext = {
   userId: string; tenantId: string; email: string; fullName: string; isOwner: boolean;
   roleName: string; permissions: string[]; business: string; category: Category;
   tenantStatus: string; edition: 'cloud' | 'offline';
+  plan: { code: string; tier: 'offline' | 'basic' | 'pro'; maxUsers: number | null; maxProfessionals: number | null; aiEnabled: boolean; integrationsEnabled: boolean };
   subscription: { status: SubStatus; effective: SubStatus; hasAccess: boolean; accessUntil: Date | null; remainingDays: number };
 };
 export type AdminContext = { adminId: string; email: string; name: string };
@@ -47,9 +48,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       `SELECT u.id, u.tenant_id, u.email, u.full_name, u.is_owner, u.status AS user_status, u.deleted_at AS user_deleted,
               u.email_verified_at, r.name AS role_name, r.permissions,
               t.name AS business, t.category, t.edition, t.status AS tenant_status, t.deleted_at AS tenant_deleted,
+              pl.code AS plan_code, pl.tier, pl.max_users, pl.max_professionals, pl.ai_enabled, pl.integrations_enabled,
               s.status AS sub_status, s.trial_start, s.trial_end, s.current_period_start, s.current_period_end
          FROM users u JOIN roles r ON r.id=u.role_id JOIN tenants t ON t.id=u.tenant_id
-         JOIN subscriptions s ON s.tenant_id=t.id
+         JOIN subscriptions s ON s.tenant_id=t.id JOIN plans pl ON pl.id=s.plan_id
         WHERE u.id=$1 AND u.tenant_id=$2`, [payload.sub, payload.tid]);
     const r = rows[0];
     if (!r || r.user_deleted || r.tenant_deleted || r.user_status !== 'active' || !r.email_verified_at) throw unauthorized('Session expired. Please sign in again.');
@@ -61,11 +63,18 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       userId: r.id, tenantId: r.tenant_id, email: r.email, fullName: r.full_name, isOwner: r.is_owner,
       roleName: r.role_name, permissions: r.permissions, business: r.business, category: r.category,
       tenantStatus: r.tenant_status, edition: r.edition,
+      plan: { code: r.plan_code, tier: r.tier, maxUsers: r.max_users, maxProfessionals: r.max_professionals, aiEnabled: r.ai_enabled, integrationsEnabled: r.integrations_enabled },
       subscription: { status: r.sub_status, effective: acc.effective, hasAccess: acc.hasAccess, accessUntil: acc.accessUntil, remainingDays: acc.remainingDays },
     };
     next();
   } catch (e) { next(e); }
 }
+
+/** Plan feature gate: AI and third-party integrations are not part of the Basic plan. */
+export const requireFeature = (f: 'ai' | 'integrations') => (req: Request, _res: Response, next: NextFunction) => {
+  const p = req.auth?.plan; const ok = f === 'ai' ? p?.aiEnabled : p?.integrationsEnabled;
+  ok ? next() : next(new ApiError(403, 'plan_feature', f === 'ai' ? 'The AI assistant is included in the Online Pro plan. Upgrade your plan to use it.' : 'Integrations are included in the Online Pro plan. Upgrade your plan to use them.'));
+};
 
 export const can = (a: AuthContext, perm: string) => a.permissions.includes('*') || a.permissions.includes(perm);
 

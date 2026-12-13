@@ -6,6 +6,7 @@ export type Module = { key: string; group: 'MAIN' | 'WORKSPACE' | 'ACCOUNT'; pha
 export type Me = {
   user: { id: string; email: string; fullName: string; mobile: string; isOwner: boolean; role: string };
   tenant: { id: string; name: string; category: string; categoryLabel: string; edition: 'cloud' | 'offline'; currency: string; onboardingCompleted: boolean };
+  plan?: { code: string; tier: 'offline' | 'basic' | 'pro'; maxUsers: number | null; maxProfessionals: number | null; aiEnabled: boolean; integrationsEnabled: boolean };
   permissions: string[]; modules: Module[]; widgets: { title: string; phase: number }[]; vocabulary: Record<string, string>;
   subscription: { status: string; effectiveStatus: string; hasAccess: boolean; remainingDays: number; trialStart: string | null; trialEnd: string | null; periodEnd: string | null };
 };

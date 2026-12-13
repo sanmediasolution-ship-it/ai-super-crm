@@ -1,13 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { withTenant } from '../db.js';
-import { requirePermission } from '../middleware/auth.js';
+import { requireFeature, requirePermission } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { KINDS, runTenantAutomations, type Kind } from '../services/automation.js';
 import { getConnection } from '../services/integrations.js';
 import { ApiError, badRequest, parse } from '../utils/errors.js';
 
 export const automationsRouter = Router();
+automationsRouter.use('/automations', requireFeature('integrations'));
 const A = (req: any) => req.auth!;
 
 const INFO: Record<Kind, { title: string; description: string; leadLabel: string | null; defaultLead: number; params: string[] }> = {

@@ -34,11 +34,27 @@ const registerSchema = z.object({
   website: optUrl, instagram: optText(), facebook: optText(),
   goals: z.array(z.enum(GOALS)).min(1, 'Select at least one'),
   edition: z.enum(['cloud', 'offline']).default('cloud'),
+  planCode: z.string().max(40).optional(),
 }).refine((d) => d.password === d.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' });
 
 authRouter.get('/categories', async (_req, res) => {
-  const plans = (await sys.query(`SELECT code, name, edition, price_paise, period_months, trial_days FROM plans WHERE is_active ORDER BY edition, price_paise`)).rows;
+  const plans = (await sys.query(`SELECT code, name, edition, tier, price_paise, list_price_paise, period_months, trial_days, max_users, max_professionals, ai_enabled, integrations_enabled, features FROM plans WHERE is_active ORDER BY CASE tier WHEN 'offline' THEN 0 WHEN 'basic' THEN 1 ELSE 2 END, period_months`)).rows;
   res.json({ categories: CATEGORIES.map((k) => ({ key: k, ...CATEGORY_INFO[k] })), goals: GOALS, plans });
+});
+
+const customSchema = z.object({
+  name: z.string().trim().min(2).max(120), email: z.string().trim().toLowerCase().email().max(200), phone: z.string().trim().max(30).optional().transform((v) => v || null),
+  business: z.string().trim().max(160).optional().transform((v) => v || null), usersNeeded: z.coerce.number().int().min(1).max(100000).optional(),
+  requirements: z.string().trim().min(10, 'Tell us a little about what you need').max(3000),
+});
+/** "Custom pack" enquiry from the pricing page. Always saved; also emailed to the sales inbox when SMTP is configured. */
+authRouter.post('/custom-request', registerLimiter, async (req, res) => {
+  const d = parse(customSchema, req.body);
+  const { rows } = await sys.query(`INSERT INTO custom_requests (name,email,phone,business,users_needed,requirements) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [d.name, d.email, d.phone, d.business, d.usersNeeded ?? null, d.requirements]);
+  const r = await sendTemplate('custom_request', config.SALES_EMAIL, { name: d.name, email: d.email, phone: d.phone ?? '-', business: d.business ?? '-', users: d.usersNeeded ?? '-', requirements: d.requirements });
+  if (r.status === 'sent') await sys.query('UPDATE custom_requests SET emailed=true WHERE id=$1', [rows[0].id]);
+  res.status(201).json({ ok: true, emailed: r.status === 'sent' });
 });
 
 async function issueToken(userId: string, purpose: 'verify_email' | 'reset_password', ttlMs: number) {
@@ -51,6 +67,10 @@ async function issueToken(userId: string, purpose: 'verify_email' | 'reset_passw
 
 authRouter.post('/register', registerLimiter, async (req, res) => {
   const d = parse(registerSchema, req.body);
+  if (d.planCode) {
+    const ok = (await sys.query('SELECT 1 FROM plans WHERE code=$1 AND is_active AND edition=$2', [d.planCode, d.edition])).rows[0];
+    if (!ok) throw new ApiError(400, 'invalid_plan', 'That plan is not available for the selected edition.');
+  }
   const { tenantId, userId } = await provisionTenant({
     ...d, passwordHash: await hashPassword(d.password), createdBy: 'self',
   }, req.ip);
@@ -79,9 +99,10 @@ async function buildMe(userId: string) {
   const { rows } = await sys.query(
     `SELECT u.id, u.email, u.full_name, u.mobile, u.is_owner, r.name AS role_name, r.permissions,
             t.id AS tenant_id, t.name AS business, t.category, t.edition, bp.onboarding_completed_at, bp.currency,
+            pl.code AS plan_code, pl.tier, pl.max_users, pl.max_professionals, pl.ai_enabled, pl.integrations_enabled,
             s.status, s.trial_start, s.trial_end, s.current_period_end, s.current_period_start
        FROM users u JOIN roles r ON r.id=u.role_id JOIN tenants t ON t.id=u.tenant_id
-       JOIN business_profiles bp ON bp.tenant_id=t.id JOIN subscriptions s ON s.tenant_id=t.id WHERE u.id=$1`, [userId]);
+       JOIN business_profiles bp ON bp.tenant_id=t.id JOIN subscriptions s ON s.tenant_id=t.id JOIN plans pl ON pl.id=s.plan_id WHERE u.id=$1`, [userId]);
   const r = rows[0];
   const acc = resolveAccess({ status: r.status, trial_start: r.trial_start, trial_end: r.trial_end, current_period_start: r.current_period_start, current_period_end: r.current_period_end });
   const category = r.category as Category;
@@ -90,7 +111,9 @@ async function buildMe(userId: string) {
     tenant: { id: r.tenant_id, name: r.business, category, edition: r.edition as 'cloud' | 'offline', categoryLabel: CATEGORY_INFO[category].label, currency: r.currency,
       onboardingCompleted: !!r.onboarding_completed_at },
     permissions: r.permissions as string[],
-    modules: modulesFor(category, r.permissions).filter((m) => r.edition !== 'offline' || OFFLINE_MODULES.has(m.key)),
+    modules: modulesFor(category, r.permissions).filter((m) => (r.edition !== 'offline' || OFFLINE_MODULES.has(m.key))
+      && (r.ai_enabled || m.key !== 'ai_assistant') && (r.integrations_enabled || !['integrations', 'automations'].includes(m.key))),
+    plan: { code: r.plan_code, tier: r.tier, maxUsers: r.max_users, maxProfessionals: r.max_professionals, aiEnabled: r.ai_enabled, integrationsEnabled: r.integrations_enabled },
     widgets: WIDGETS[category],
     vocabulary: PROFILES[category].labels,
     subscription: { status: r.status, effectiveStatus: acc.effective, hasAccess: acc.hasAccess, remainingDays: acc.remainingDays,

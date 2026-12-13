@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { aiConfigured, config } from '../config.js';
 import { withTenant } from '../db.js';
 import type { Db } from '../db.js';
-import { authenticate, can, requireActiveSubscription, requirePermission } from '../middleware/auth.js';
+import { authenticate, requireFeature, can, requireActiveSubscription, requirePermission } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { net } from '../services/net.js';
 import { ApiError, badRequest, conflict, notFound, parse } from '../utils/errors.js';
@@ -11,6 +11,7 @@ import { assertOwn, mobile, optEmail, optText, optUuid, pgConflict, uuid } from 
 
 export const aiRouter = Router();
 aiRouter.use(authenticate, requireActiveSubscription);
+aiRouter.use('/ai', requireFeature('ai'));
 const A = (req: any) => req.auth!;
 const TZ = 'Asia/Kolkata';
 

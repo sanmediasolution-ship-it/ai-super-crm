@@ -19,6 +19,7 @@ const schema = z.object({
   SMTP_PORT: z.coerce.number().default(587),
   SMTP_USER: opt,
   SMTP_PASS: opt,
+  SALES_EMAIL: z.string().default('sanmediasolution@gmail.com'),
   MAIL_FROM: z.string().default('AI SUPER CRM <no-reply@example.com>'),
   SUPER_ADMIN_NOTIFY_EMAIL: opt,
   RAZORPAY_KEY_ID: opt,

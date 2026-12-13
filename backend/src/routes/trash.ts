@@ -1,3 +1,4 @@
+import { assertSeats } from '../services/seats.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { withTenant, withSystem } from '../db.js';
@@ -51,6 +52,7 @@ trashRouter.post('/trash/:type/:id/restore', requirePermission('settings.manage'
       if ((err as { code?: string }).code === '23505') throw conflict('Another active customer already uses this mobile number. Change or delete that one first.', 'duplicate');
       throw err;
     }
+    if (type === 'staff') await assertSeats(c);
     await log(req, c, `${type}.restored`, type, id);
   });
   res.json({ ok: true });

@@ -4,6 +4,7 @@ import { ThemeProvider } from './lib/theme';
 import { ToastProvider } from './components/ui';
 import { AppShell } from './components/AppShell';
 import Register from './pages/Register';
+import Pricing from './pages/Pricing';
 import Login from './pages/Login';
 import VerifyEmail from './pages/VerifyEmail';
 import { ForgotPassword, ResetPassword } from './pages/ForgotReset';
@@ -37,6 +38,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/app" replace />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/pricing" element={<Pricing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

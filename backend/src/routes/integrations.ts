@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { config, googleConfigured, integrationKeyOk, metaWebhookConfigured } from '../config.js';
 import { withTenant } from '../db.js';
 import type { Db } from '../db.js';
-import { authenticate, requireActiveSubscription, requirePermission } from '../middleware/auth.js';
+import { authenticate, requireFeature, requireActiveSubscription, requirePermission } from '../middleware/auth.js';
 import { audit } from '../services/audit.js';
 import { authUrl, exchangeCode, googleEmail, readState, refreshAccess, revoke, signState } from '../services/google.js';
 import { getConnection, syncAppointment } from '../services/integrations.js';
@@ -39,6 +39,7 @@ integrationsRouter.get('/integrations/google/callback', authenticate, async (req
 });
 
 integrationsRouter.use(authenticate, requireActiveSubscription);
+integrationsRouter.use('/integrations', requireFeature('integrations'));
 const manage = requirePermission('integrations.manage');
 
 const LABEL: Record<string, string> = { whatsapp: 'WhatsApp Business', google_calendar: 'Google Calendar', meta_leads: 'Facebook & Instagram leads' };

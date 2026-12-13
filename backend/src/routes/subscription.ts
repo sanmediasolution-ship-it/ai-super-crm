@@ -19,12 +19,12 @@ subscriptionRouter.get('/', requirePermission('subscription.view'), async (req, 
   const a = req.auth!;
   const out = await withTenant(a.tenantId, async (c) => {
     const s = (await c.query('SELECT * FROM subscriptions')).rows[0];
-    const p = (await c.query('SELECT code, name, price_paise, currency, period_months, trial_days, features FROM plans WHERE id=$1', [s.plan_id])).rows[0];
+    const p = (await c.query('SELECT code, name, price_paise, list_price_paise, currency, period_months, trial_days, features FROM plans WHERE id=$1', [s.plan_id])).rows[0];
     return { s, p };
   });
   const acc = resolveAccess(out.s);
   res.json({
-    plan: { code: out.p.code, name: out.p.name, pricePaise: out.p.price_paise, currency: out.p.currency, periodMonths: out.p.period_months, trialDays: out.p.trial_days, features: out.p.features },
+    plan: { code: out.p.code, name: out.p.name, pricePaise: out.p.price_paise, listPricePaise: out.p.list_price_paise, currency: out.p.currency, periodMonths: out.p.period_months, trialDays: out.p.trial_days, features: out.p.features },
     status: out.s.status, effectiveStatus: acc.effective, hasAccess: acc.hasAccess, remainingDays: acc.remainingDays, accessUntil: acc.accessUntil,
     trialStart: out.s.trial_start, trialEnd: out.s.trial_end, periodStart: out.s.current_period_start, periodEnd: out.s.current_period_end,
     cancelledAt: out.s.cancelled_at, lastPaymentAt: out.s.last_payment_at,
@@ -37,7 +37,7 @@ subscriptionRouter.get('/plans', requirePermission('subscription.view'), async (
   const out = await withTenant(req.auth!.tenantId, async (c) => {
     const t = (await c.query('SELECT edition FROM tenants')).rows[0];
     const cur = (await c.query('SELECT p.code FROM subscriptions s JOIN plans p ON p.id=s.plan_id')).rows[0];
-    const plans = (await c.query(`SELECT code, name, price_paise, currency, period_months, trial_days, features FROM plans WHERE is_active AND edition=$1 ORDER BY price_paise`, [t.edition])).rows;
+    const plans = (await c.query(`SELECT code, name, tier, price_paise, list_price_paise, currency, period_months, trial_days, features FROM plans WHERE is_active AND edition=$1 ORDER BY CASE tier WHEN 'basic' THEN 0 ELSE 1 END, period_months`, [t.edition])).rows;
     return { edition: t.edition, current: cur.code, plans };
   });
   res.json(out);

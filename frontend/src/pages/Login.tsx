@@ -37,7 +37,7 @@ export default function Login() {
         <TextField label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
         <Button type="submit" loading={busy} className="w-full py-3">Sign in</Button>
       </form>
-      <div className="mt-5 flex justify-between text-sm"><Link className="muted hover:text-ink" to="/forgot-password">Forgot password?</Link><Link className="font-semibold text-accent-text" to="/register">Create account</Link></div>
+      <div className="mt-5 flex justify-between text-sm"><Link className="muted hover:text-ink" to="/forgot-password">Forgot password?</Link><span><Link className="muted hover:text-ink" to="/pricing">Pricing</Link> · <Link className="font-semibold text-accent-text" to="/register">Create account</Link></span></div>
     </Card></AuthLayout>
   );
 }

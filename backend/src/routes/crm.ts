@@ -1,3 +1,4 @@
+import { assertSeats } from '../services/seats.js';
 import { syncAppointment } from '../services/integrations.js';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -423,6 +424,7 @@ crmRouter.post('/staff', manage('staff'), async (req, res) => {
       // '!invited' is not a valid bcrypt hash, so the account cannot be logged into until the invite link sets a password.
       const r = (await c.query(`INSERT INTO users (tenant_id,email,password_hash,full_name,mobile,role_id,branch_id,email_verified_at) VALUES ($1,$2,'!invited',$3,$4,$5,$6,now()) RETURNING id`,
         [A(req).tenantId, d.email, d.fullName, d.mobile, role.id, d.branchId])).rows[0];
+      await assertSeats(c);
       await log(req, c, 'staff.invited', 'user', r.id, { role: d.roleKey });
       return { id: r.id as string, roleName: role.name };
     } catch (e) { pgConflict(e, 'A user with this email already exists'); }
@@ -454,6 +456,7 @@ crmRouter.patch('/staff/:id', manage('staff'), async (req, res) => {
     if (d.branchId) await assertOwn(c, 'branches', d.branchId);
     const { set, values } = patchSql({ full_name: d.fullName, mobile: d.mobile, role_id: role?.id, branch_id: d.branchId, status: d.status });
     await c.query(`UPDATE users SET ${set} WHERE id=$1`, [id, ...values]);
+    await assertSeats(c);
     await log(req, c, 'staff.updated', 'user', id, { roleKey: d.roleKey, status: d.status });
     return (await c.query(`SELECT ${STAFF} FROM ${STAFF_FROM} WHERE u.id=$1`, [id])).rows[0];
   });

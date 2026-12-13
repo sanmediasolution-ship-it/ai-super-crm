@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { PeriodToggle, PlanCards, planFor, type PlanInfo } from '../components/PlanCards';
 import { Stethoscope, PenTool, Flower2, Palette, Scissors, ArrowLeft, MailCheck, Check } from 'lucide-react';
 import { api, ApiError, fieldError } from '../lib/api';
 import { AuthLayout } from './AuthLayout';
@@ -12,9 +13,12 @@ const empty = { fullName: '', businessName: '', email: '', mobile: '', password:
   employeeCount: '', branchCount: '1', website: '', instagram: '', facebook: '' };
 
 export default function Register() {
-  const meta = useAsync(() => api.get<{ categories: Cat[]; goals: string[]; plans: { code: string; name: string; edition: 'cloud' | 'offline'; price_paise: number; period_months: number }[] }>('/auth/categories'), []);
+  const meta = useAsync(() => api.get<{ categories: Cat[]; goals: string[]; plans: PlanInfo[] }>('/auth/categories'), []);
   const [cat, setCat] = useState<string | null>(null);
-  const [edition, setEdition] = useState<'cloud' | 'offline'>('cloud');
+  const [sp] = useSearchParams();
+  const [tier, setTier] = useState<PlanInfo['tier']>('pro'); const [period, setPeriod] = useState<1 | 12>(1);
+  useEffect(() => { const p = meta.data?.plans.find((x) => x.code === sp.get('plan')); if (p) { setTier(p.tier); setPeriod(p.period_months as 1 | 12); } }, [meta.data, sp]);
+  const chosen = meta.data ? planFor(meta.data.plans, tier, period) : undefined;
   const [f, setF] = useState(empty);
   const [goals, setGoals] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -30,7 +34,7 @@ export default function Register() {
     e.preventDefault(); setBusy(true); setErr(null);
     try {
       const r = await api.post<{ email: string; devVerificationUrl?: string }>('/auth/register', {
-        ...f, category: cat, goals, edition,
+        ...f, category: cat, goals, edition: tier === 'offline' ? 'offline' : 'cloud', planCode: chosen?.code,
         employeeCount: f.employeeCount === '' ? undefined : Number(f.employeeCount), branchCount: f.branchCount === '' ? undefined : Number(f.branchCount),
       });
       setDone({ email: r.email, devUrl: r.devVerificationUrl });
@@ -103,15 +107,10 @@ export default function Register() {
               <TextField label="Facebook page" value={f.facebook} onChange={set('facebook')} />
             </div></Card>
 
-          <Card><h2 className="font-semibold">Where should your data live?</h2>
-            <p className="mb-4 mt-1 text-sm muted">Both editions start with a 14-day free trial.</p>
-            <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Edition">
-              {(['cloud', 'offline'] as const).map((ed) => { const pl = (meta.data?.plans ?? []).filter((p) => p.edition === ed); const on = edition === ed; return (
-                <button type="button" role="radio" aria-checked={on} key={ed} onClick={() => setEdition(ed)} className={cx('rounded-2xl border p-4 text-left transition', on ? 'border-accent bg-accent/10' : 'hairline bg-white/5 hover:bg-white/10')}>
-                  <span className="block font-semibold">{ed === 'cloud' ? 'Cloud' : 'Offline (on your device)'}</span>
-                  <span className="mt-1 block text-sm muted">{ed === 'cloud' ? 'Saved securely online. Use it from any phone or computer, with your whole team, invoices, reports and AI.' : 'Installs like an app and saves customers, leads, appointments and services only on your own device. Works with no internet. You keep your own backups.'}</span>
-                  <span className="mt-2 block text-sm font-semibold">{pl.map((p) => `₹${(p.price_paise / 100).toLocaleString('en-IN')}/${p.period_months === 12 ? 'year' : p.period_months === 1 ? 'month' : `${p.period_months} months`}`).join(' or ')}</span>
-                </button>); })}</div></Card>
+          <Card><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-semibold">Choose your plan</h2>
+            <p className="mt-1 text-sm muted">14-day free trial on every plan. Change it any time before you pay.</p></div><PeriodToggle period={period} onChange={setPeriod} /></div>
+            {meta.data && <PlanCards plans={meta.data.plans} period={period} selected={tier} onSelect={setTier} />}
+            <p className="mt-3 text-xs muted">Need more users or doctors? <Link className="underline" to="/pricing#custom">Ask for a custom pack</Link>.</p></Card>
 
           <Card><h2 className="font-semibold">What do you want to manage using AI SUPER CRM?</h2>
             <p className="mb-4 mt-1 text-sm muted">Select all that apply.</p>
@@ -126,7 +125,7 @@ export default function Register() {
 
           <div className="flex flex-col items-center gap-3 pb-4">
             <Button type="submit" loading={busy} className="w-full max-w-sm py-3.5 text-base">Create account · 14-day free trial</Button>
-            <p className="text-center text-xs faint">No payment needed to start. After the trial, pay only for the edition you picked.</p>
+            <p className="text-center text-xs faint">No payment needed to start. After the 14-day trial you pay only for the plan you picked.</p>
           </div>
         </form>
       )}
